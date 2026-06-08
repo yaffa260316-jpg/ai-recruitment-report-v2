@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI寻聘 vs 人工寻聘 效果对比分析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+:root {
+  --pink: #F497B0; --pink-light: #FDE8ED; --pink-dark: #E57A95;
+  --blue: #7EC8E3; --blue-light: #E3F4F9; --blue-dark: #5BA8C4;
+  --peach: #FF9A76; --peach-light: #FFF0E9; --peach-dark: #E07A58;
+  --mint: #7DDFC3; --mint-light: #E4F9F3; --mint-dark: #5CBF9F;
+  --lavender: #C5B4E3; --lavender-light: #F3EFFB; --lavender-dark: #A895D0;
+  --yellow: #FFE5A0; --yellow-light: #FFFBE6;
+  --bg: #FFFAFB; --card: #FFFFFF; --text: #4A3548; --text-secondary: #8B7284;
+  --shadow: 0 2px 12px rgba(200,130,150,0.12);
+  --radius: 14px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+.dashboard { max-width:1400px; margin:0 auto; padding:20px 24px; }
+
+.header { background: linear-gradient(135deg, #F497B0 0%, #C5B4E3 50%, #7EC8E3 100%); color:#fff; border-radius:var(--radius); padding:32px 40px; margin-bottom:24px; }
+.header h1 { font-size:28px; font-weight:700; margin-bottom:6px; }
+.header p { font-size:15px; opacity:0.9; }
+
+.tabs { display:flex; gap:6px; margin-bottom:24px; background:var(--card); border-radius:var(--radius); padding:6px; box-shadow:var(--shadow); overflow-x:auto; }
+.tab-btn { flex-shrink:0; padding:10px 22px; border:none; background:transparent; border-radius:10px; font-size:14px; font-weight:500; cursor:pointer; color:var(--text-secondary); transition:all .2s; white-space:nowrap; }
+.tab-btn:hover { background:var(--pink-light); color:var(--pink-dark); }
+.tab-btn.active { background:linear-gradient(135deg,var(--pink),var(--lavender)); color:#fff; font-weight:600; }
+
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+.kpi-card { background:var(--card); border-radius:var(--radius); padding:20px 22px; box-shadow:var(--shadow); border-left:4px solid var(--pink); }
+.kpi-card.blue { border-left-color:var(--blue); }
+.kpi-card.peach { border-left-color:var(--peach); }
+.kpi-card.mint { border-left-color:var(--mint); }
+.kpi-card.lavender { border-left-color:var(--lavender); }
+.kpi-card.yellow { border-left-color:var(--yellow); }
+.kpi-label { font-size:12px; color:var(--text-secondary); letter-spacing:.5px; margin-bottom:4px; }
+.kpi-value { font-size:26px; font-weight:700; color:var(--text); margin-bottom:2px; }
+.kpi-sub { font-size:12px; color:var(--text-secondary); }
+
+.chart-section { display:none; }
+.chart-section.active { display:block; }
+.chart-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:20px; margin-bottom:20px; }
+.chart-row.single { grid-template-columns:1fr; }
+.chart-row.triple { grid-template-columns:repeat(3,1fr); }
+.chart-box { background:var(--card); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); }
+.chart-box h3 { font-size:16px; font-weight:600; margin-bottom:16px; color:var(--text); }
+.chart-box canvas { max-height:350px; }
+
+.chart-full { background:var(--card); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); margin-bottom:20px; }
+.chart-full h3 { font-size:16px; font-weight:600; margin-bottom:16px; }
+.chart-full canvas { max-height:400px; }
+
+.table-box { background:var(--card); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); margin-bottom:20px; overflow-x:auto; }
+.table-box h3 { font-size:16px; font-weight:600; margin-bottom:16px; }
+.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+.data-table th { text-align:left; padding:10px 14px; border-bottom:2px solid var(--pink-light); color:var(--text-secondary); font-weight:600; font-size:12px; letter-spacing:.5px; white-space:nowrap; }
+.data-table td { padding:10px 14px; border-bottom:1px solid #FBE8EE; }
+.data-table tbody tr:hover { background:var(--pink-light); }
+.data-table tbody tr:last-child td { border-bottom:none; }
+
+.data-table .pos { color:var(--mint-dark); font-weight:700; }
+.data-table .neg { color:var(--pink-dark); font-weight:700; }
+
+.highlight { font-weight:700; color:var(--pink-dark); }
+.badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:11px; font-weight:600; }
+.badge-ai { background:var(--pink-light); color:var(--pink-dark); }
+.badge-man { background:var(--blue-light); color:var(--blue-dark); }
+.badge-beisen { background:var(--peach-light); color:var(--peach-dark); }
+.badge-shiji { background:var(--mint-light); color:var(--mint-dark); }
+.badge-save { background:var(--mint-light); color:var(--mint-dark); }
+.badge-lose { background:var(--pink-light); color:var(--pink-dark); }
+
+.insight { background:var(--yellow-light); border-left:4px solid var(--yellow); border-radius:8px; padding:14px 18px; margin-top:16px; font-size:13px; color:var(--text); }
+.insight strong { color:#B8860B; }
+.insight.info { background:var(--blue-light); border-left-color:var(--blue); }
+.insight.info strong { color:var(--blue-dark); }
+
+.cat-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+.cat-btn { padding:8px 20px; border:2px solid var(--pink-light); border-radius:20px; background:var(--card); font-size:13px; cursor:pointer; color:var(--text); transition:all .2s; }
+.cat-btn:hover { border-color:var(--pink); background:var(--pink-light); }
+.cat-btn.active { background:var(--pink); color:#fff; border-color:var(--pink); font-weight:600; }
+
+.radar-card { background:var(--card); border-radius:var(--radius); padding:28px; box-shadow:var(--shadow); }
+.radar-card h3 { font-size:16px; font-weight:600; margin-bottom:20px; text-align:center; }
+
+.legend-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+
+.normalize-badge { display:inline-block; background:var(--peach-light); color:var(--peach-dark); padding:3px 12px; border-radius:12px; font-size:11px; font-weight:600; margin-left:8px; }
+
+.pos-card { background:var(--card); border-radius:var(--radius); padding:20px 24px; box-shadow:var(--shadow); margin-bottom:16px; border-left:4px solid var(--lavender); }
+.pos-card.save { border-left-color:var(--mint); }
+.pos-card.lose { border-left-color:var(--pink); }
+.pos-card h3 { font-size:15px; font-weight:600; margin-bottom:12px; }
+.pos-card .pos-stats { display:flex; gap:24px; flex-wrap:wrap; margin-bottom:12px; }
+.pos-card .pos-stat { text-align:center; min-width:80px; }
+.pos-card .pos-stat .val { font-size:20px; font-weight:700; color:var(--mint-dark); }
+.pos-card .pos-stat .val.neg { color:var(--pink-dark); }
+.pos-card .pos-stat .val.neutral { color:var(--text-secondary); }
+.pos-card .pos-stat .lbl { font-size:11px; color:var(--text-secondary); }
+
+.expand-btn { display:inline-block; padding:4px 14px; border:1px solid var(--lavender); border-radius:8px; background:var(--lavender-light); color:var(--lavender-dark); font-size:12px; cursor:pointer; transition:all .2s; margin-top:8px; }
+.expand-btn:hover { background:var(--lavender); color:#fff; }
+
+.stage-detail { display:none; margin-top:12px; }
+.stage-detail.show { display:block; }
+.stage-table { width:100%; border-collapse:collapse; font-size:12px; }
+.stage-table th { text-align:left; padding:8px 10px; border-bottom:2px solid var(--mint-light); color:var(--text-secondary); font-weight:600; font-size:11px; white-space:nowrap; }
+.stage-table td { padding:8px 10px; border-bottom:1px solid #E4F9F3; }
+.stage-table tbody tr:nth-child(even) { background:var(--mint-light); }
+.stage-table tbody tr:last-child td { border-bottom:none; }
+
+.section-tip { font-size:13px; color:var(--text-secondary); margin-bottom:16px; padding:10px 16px; background:var(--blue-light); border-radius:10px; }
+
+@media (max-width:768px) {
+  .dashboard { padding:12px; }
+  .header { padding:20px 24px; }
+  .kpi-grid { grid-template-columns:repeat(2,1fr); }
+  .chart-row { grid-template-columns:1fr; }
+}
+
+</style>
+</head>
+<body>
+<div class="dashboard">
+<div class="header">
+  <h1>🤖 AI寻聘 vs 人工寻聘 — 效果对比分析报告</h1>
+  <p>数据来源：AI寻聘试行效果调研 | 涵盖 26 个岗位、6 个职类 | 北森AI寻聘 16岗 + 世纪云猎 10岗</p>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('overview')">📊 总结概览</button>
+  <button class="tab-btn" onclick="switchTab('category')">🏷️ 职类分析</button>
+  <button class="tab-btn" onclick="switchTab('tools')">🎯 工具雷达对比</button>
+  <button class="tab-btn" onclick="switchTab('position')">⏱️ 岗位省时分析</button>
+</div>
+
+<!-- ===== TAB 1: OVERVIEW ===== -->
+<div id="tab-overview" class="chart-section active">
+<div class="kpi-grid" id="kpi-overview"></div>
+<div class="chart-row">
+  <div class="chart-box"><h3>📈 全量漏斗对比（AI寻聘 vs 人工寻聘 — 配对数据）</h3><canvas id="overall-funnel"></canvas></div>
+  <div class="chart-box"><h3>🎯 各阶段转化率对比</h3><canvas id="overall-conv-rate"></canvas></div>
+</div>
+<div class="chart-row">
+  <div class="chart-box"><h3>📊 各职类AI简历覆盖量 vs 人工简历覆盖量</h3><canvas id="cat-cover-compare"></canvas></div>
+  <div class="chart-box"><h3>🏆 各职类AI有效简历率 & 入职产出</h3><canvas id="cat-efficiency"></canvas></div>
+</div>
+<div class="table-box"><h3>📋 各职类汇总对比</h3><table class="data-table"><thead><tr><th>职类</th><th>岗位数</th><th>AI看过简历</th><th>人工看过简历</th><th>AI覆盖倍数</th><th>AI有效简历率</th><th>AI入职</th><th>人工入职</th></tr></thead><tbody id="tb-cat-summary"></tbody></table></div>
+<div class="insight"><strong>💡 核心发现：</strong>AI寻聘在简历覆盖面远超人工（整体约 <span id="insight-ratio">-</span> 倍），技术类岗位AI覆盖效果最突出；但入职转化需要人工面试深度参与。北森AI寻聘已产出3名入职，AI+人工协同模式效果最优。</div>
+</div>
+
+<!-- ===== TAB 2: CATEGORY ANALYSIS ===== -->
+<div id="tab-category" class="chart-section">
+  <div class="cat-tabs" id="cat-tabs"></div>
+  <div id="cat-content"></div>
+</div>
+
+<!-- ===== TAB 3: TOOLS RADAR ===== -->
+<div id="tab-tools" class="chart-section">
+<div class="section-tip">📐 <strong>两工具独立雷达指标对比：</strong>每个工具展示自身在 7 个维度上的表现，使用绝对数值（非标准化），便于独立评估各工具的优劣势。</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card peach"><div class="kpi-label">北森AI · 测试岗位数</div><div class="kpi-value" id="tk-beisen-pos">-</div><div class="kpi-sub">入职 <span id="tk-beisen-hire-sub">-</span> 人</div></div>
+  <div class="kpi-card peach"><div class="kpi-label">北森AI · 每岗均看简历</div><div class="kpi-value" id="tk-beisen-avg">-</div><div class="kpi-sub">有效简历率 <span id="tk-beisen-valid">-</span></div></div>
+  <div class="kpi-card mint"><div class="kpi-label">世纪云猎 · 测试岗位数</div><div class="kpi-value" id="tk-shiji-pos">-</div><div class="kpi-sub">入职 <span id="tk-shiji-hire-sub">-</span> 人</div></div>
+  <div class="kpi-card mint"><div class="kpi-label">世纪云猎 · 每岗均看简历</div><div class="kpi-value" id="tk-shiji-avg">-</div><div class="kpi-sub">有效简历率 <span id="tk-shiji-valid">-</span></div></div>
+</div>
+
+<div class="chart-row">
+  <div class="radar-card" style="flex:1"><h3>🔶 北森AI寻聘 — 七维雷达图</h3><canvas id="radar-beisen" style="max-height:420px"></canvas></div>
+  <div class="radar-card" style="flex:1"><h3>🔷 世纪云猎 — 七维雷达图</h3><canvas id="radar-shiji" style="max-height:420px"></canvas></div>
+</div>
+
+<div class="table-box"><h3>📋 两工具七维指标对比明细</h3>
+<table class="data-table"><thead><tr><th>维度</th><th>单位</th><th>🔶 北森AI寻聘</th><th>🔷 世纪云猎</th><th>差异</th><th>领先方</th></tr></thead><tbody id="tb-radar-compare"></tbody></table>
+</div>
+
+<div class="insight"><strong>💡 解读：</strong>北森AI寻聘在简历覆盖力（410份/岗 vs 293份/岗）、沟通转化率、面试推进率、面试通过率、Offer转化率、入职产出率上全面领先，已形成完整的转化链条；世纪云猎在有效简历率（28.1% vs 8.7%）上优势显著，精准度更高，适合对简历质量要求高的高精岗位。两工具可互补使用。</div>
+</div>
+
+<!-- ===== TAB 4: POSITION TIME SAVINGS ===== -->
+<div id="tab-position" class="chart-section">
+
+<div class="section-tip">⏱️ <strong>折算逻辑：</strong>同岗位同测试期间内，以招聘行业标准动作耗时折算人工等效时间（浏览简历0.5分钟、打招呼0.5分钟、深度沟通3分钟、获取简历2分钟、推进面试5分钟、面试通过10分钟、offer 15分钟、入职20分钟）。AI完成的人工等效时间 — 人工实际花费时间 = 净节省。</div>
+
+<div class="kpi-grid" id="kpi-position"></div>
+
+<div class="chart-row">
+  <div class="chart-box"><h3>⏱️ 各岗位AI等效节省时间排行</h3><canvas id="pos-save-bar"></canvas></div>
+  <div class="chart-box"><h3>📊 AI等效人工时长 vs 人工实际时长（有对比岗位）</h3><canvas id="pos-time-compare"></canvas></div>
+</div>
+
+<div id="pos-detail-cards"></div>
+
+<div class="insight"><strong>💡 岗位省时结论：</strong>在15个有AI+人工对比的岗位中，10个岗位实现净节省（AI等效 > 人工实际），5个岗位人工实际耗时更多。高级海外核算专员净节省最多（1,041分钟 ≈ 17.4小时），主要来自沟通环节；英语客服实习生人工实际耗时远超AI等效（-765分钟），因人工深度沟通量大。AI在简历覆盖和沟通阶段省时最显著，高转化环节（面试/offer/入职）仍需人工主导。</div>
+</div>
+
+</div><!-- dashboard -->
+
+<script>
+const DATA = {"stages":["看过简历","打招呼","沟通","获取简历","有效简历","推进面试","面试通过","offer","入职"],"summary":{"ai_total":{"看过简历":9494,"打招呼":2952,"沟通":3157,"获取简历":935,"有效简历":100,"推进面试":36,"面试通过":6,"offer":2,"入职":3},"man_total":{"看过简历":3493,"打招呼":2212,"沟通":910,"获取简历":267,"有效简历":94,"推进面试":42,"面试通过":11,"offer":5,"入职":5},"paired_ai":{"看过简历":4438,"打招呼":1367,"沟通":1786,"获取简历":568,"有效简历":60,"推进面试":24,"面试通过":5,"offer":2,"入职":3},"paired_man":{"看过简历":3493,"打招呼":992,"沟通":889,"获取简历":255,"有效简历":94,"推进面试":42,"面试通过":11,"offer":5,"入职":5},"ai_hire":3,"man_hire":5,"total_rows":26,"paired_rows":15,"categories":["产品类","技术类","操作类","职能类","营销类","销售类"],"ai_extra_ratio":2.7,"beisen_rows":16,"shiji_rows":10},"cat_stats":{"产品类":{"岗位数":1,"AI":{"看过简历":269,"打招呼":42,"沟通":28,"获取简历":28,"有效简历":0,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":189,"打招呼":59,"沟通":57,"获取简历":7,"有效简历":7,"推进面试":2,"面试通过":0,"offer":0,"入职":0},"AI转化率":0.0,"AI有效简历率":0.0,"AI推进面试率":0,"positions":[{"岗位":"产品经理(路径规划)","工具":"北森AI寻聘","AI":{"看过简历":269,"打招呼":42,"沟通":28,"获取简历":28,"有效简历":0,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":189,"打招呼":59,"沟通":57,"获取简历":7,"有效简历":7,"推进面试":2,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":0.0,"AI_token":0,"AI_入职":0,"人工_入职":0}],"有人工岗位数":1,"AI入职":0,"人工入职":0},"技术类":{"岗位数":10,"AI":{"看过简历":3814,"打招呼":1343,"沟通":1425,"获取简历":447,"有效简历":31,"推进面试":17,"面试通过":1,"offer":0,"入职":1},"人工":{"看过简历":1988,"打招呼":515,"沟通":212,"获取简历":140,"有效简历":38,"推进面试":21,"面试通过":2,"offer":0,"入职":0},"AI转化率":0.03,"AI有效简历率":6.94,"AI推进面试率":54.84,"positions":[{"岗位":"产品经理（物流操作 ）","工具":"北森AI寻聘","AI":{"看过简历":1152,"打招呼":560,"沟通":612,"获取简历":133,"有效简历":4,"推进面试":4,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":3.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"大数据开发","工具":"北森AI寻聘","AI":{"看过简历":606,"打招呼":345,"沟通":392,"获取简历":128,"有效简历":5,"推进面试":4,"面试通过":1,"offer":0,"入职":0},"人工":{"看过简历":732,"打招呼":361,"沟通":117,"获取简历":89,"有效简历":12,"推进面试":9,"面试通过":1,"offer":0,"入职":0},"AI_有效简历率":3.9,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"AI算法开发工程师","工具":"北森AI寻聘","AI":{"看过简历":185,"打招呼":92,"沟通":128,"获取简历":45,"有效简历":6,"推进面试":1,"面试通过":0,"offer":0,"入职":1},"人工":{"看过简历":210,"打招呼":105,"沟通":38,"获取简历":40,"有效简历":15,"推进面试":4,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":13.3,"AI_token":0,"AI_入职":1,"人工_入职":0},{"岗位":"大数据开发","工具":"北森AI寻聘","AI":{"看过简历":397,"打招呼":211,"沟通":221,"获取简历":78,"有效简历":0,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":716,"打招呼":16,"沟通":21,"获取简历":8,"有效简历":8,"推进面试":5,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":0.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"数开主管","工具":"北森AI寻聘","AI":{"看过简历":185,"打招呼":22,"沟通":18,"获取简历":18,"有效简历":5,"推进面试":2,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":330,"打招呼":33,"沟通":36,"获取简历":3,"有效简历":3,"推进面试":3,"面试通过":1,"offer":0,"入职":0},"AI_有效简历率":27.8,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"产品经理（路径规划）","工具":"世纪云猎","AI":{"看过简历":629,"打招呼":10,"沟通":9,"获取简历":7,"有效简历":2,"推进面试":2,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":28.6,"AI_token":5819529,"AI_入职":0,"人工_入职":0},{"岗位":"运筹优化算法工程师","工具":"世纪云猎","AI":{"看过简历":284,"打招呼":20,"沟通":5,"获取简历":5,"有效简历":5,"推进面试":4,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":100.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"数据分析经理","工具":"世纪云猎","AI":{"看过简历":88,"打招呼":26,"沟通":32,"获取简历":29,"有效简历":3,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":10.3,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"项目经理","工具":"世纪云猎","AI":{"看过简历":161,"打招呼":45,"沟通":0,"获取简历":0,"有效简历":0,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"产品经理","工具":"世纪云猎","AI":{"看过简历":127,"打招呼":12,"沟通":8,"获取简历":4,"有效简历":1,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":25.0,"AI_token":0,"AI_入职":0,"人工_入职":0}],"有人工岗位数":4,"AI入职":1,"人工入职":0},"操作类":{"岗位数":1,"AI":{"看过简历":170,"打招呼":180,"沟通":182,"获取简历":35,"有效简历":6,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":110,"打招呼":69,"沟通":14,"获取简历":3,"有效简历":3,"推进面试":2,"面试通过":2,"offer":1,"入职":1},"AI转化率":0.0,"AI有效简历率":17.14,"AI推进面试率":16.67,"positions":[{"岗位":"海运操作（东莞）","工具":"北森AI寻聘","AI":{"看过简历":170,"打招呼":180,"沟通":182,"获取简历":35,"有效简历":6,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":110,"打招呼":69,"沟通":14,"获取简历":3,"有效简历":3,"推进面试":2,"面试通过":2,"offer":1,"入职":1},"AI_有效简历率":17.1,"AI_token":0,"AI_入职":0,"人工_入职":1}],"有人工岗位数":1,"AI入职":0,"人工入职":1},"职能类":{"岗位数":10,"AI":{"看过简历":3690,"打招呼":1131,"沟通":1424,"获取简历":389,"有效简历":53,"推进面试":14,"面试通过":2,"offer":0,"入职":0},"人工":{"看过简历":637,"打招呼":143,"沟通":328,"获取简历":64,"有效简历":32,"推进面试":11,"面试通过":2,"offer":0,"入职":0},"AI转化率":0.0,"AI有效简历率":13.62,"AI推进面试率":26.42,"positions":[{"岗位":"海外财务主管","工具":"北森AI寻聘","AI":{"看过简历":262,"打招呼":60,"沟通":89,"获取简历":16,"有效简历":2,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":87,"打招呼":22,"沟通":37,"获取简历":8,"有效简历":4,"推进面试":2,"面试通过":1,"offer":0,"入职":0},"AI_有效简历率":12.5,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"高级海外核算专员","工具":"北森AI寻聘","AI":{"看过简历":282,"打招呼":60,"沟通":392,"获取简历":35,"有效简历":10,"推进面试":6,"面试通过":1,"offer":0,"入职":0},"人工":{"看过简历":112,"打招呼":52,"沟通":89,"获取简历":21,"有效简历":12,"推进面试":3,"面试通过":1,"offer":0,"入职":0},"AI_有效简历率":28.6,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"财务分析主管","工具":"北森AI寻聘","AI":{"看过简历":390,"打招呼":80,"沟通":151,"获取简历":106,"有效简历":9,"推进面试":3,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":129,"打招呼":31,"沟通":42,"获取简历":13,"有效简历":6,"推进面试":3,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":8.5,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"海外资金主管","工具":"北森AI寻聘","AI":{"看过简历":189,"打招呼":50,"沟通":79,"获取简历":28,"有效简历":2,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":66,"打招呼":23,"沟通":31,"获取简历":9,"有效简历":2,"推进面试":2,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":7.1,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"高级法务经理","工具":"北森AI寻聘","AI":{"看过简历":350,"打招呼":20,"沟通":66,"获取简历":15,"有效简历":1,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":93,"打招呼":5,"沟通":21,"获取简历":7,"有效简历":2,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":6.7,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"HRBP","工具":"北森AI寻聘","AI":{"看过简历":747,"打招呼":605,"沟通":615,"获取简历":138,"有效简历":12,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":8.7,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"人力管培","工具":"北森AI寻聘","AI":{"看过简历":261,"打招呼":0,"沟通":6,"获取简历":5,"有效简历":5,"推进面试":2,"面试通过":1,"offer":0,"入职":0},"人工":{"看过简历":150,"打招呼":10,"沟通":108,"获取简历":6,"有效简历":6,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":100.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"战略客户商务经理","工具":"世纪云猎","AI":{"看过简历":906,"打招呼":110,"沟通":0,"获取简历":25,"有效简历":10,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":40.0,"AI_token":2320966,"AI_入职":0,"人工_入职":0},{"岗位":"高级HRBP主管","工具":"世纪云猎","AI":{"看过简历":126,"打招呼":40,"沟通":7,"获取简历":5,"有效简历":1,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":20.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"高级招聘专员","工具":"世纪云猎","AI":{"看过简历":177,"打招呼":106,"沟通":19,"获取简历":16,"有效简历":1,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":null,"AI_有效简历率":6.2,"AI_token":0,"AI_入职":0,"人工_入职":0}],"有人工岗位数":6,"AI入职":0,"人工入职":0},"营销类":{"岗位数":1,"AI":{"看过简历":459,"打招呼":178,"沟通":25,"获取简历":26,"有效简历":5,"推进面试":2,"面试通过":2,"offer":2,"入职":2},"人工":{"看过简历":329,"打招呼":146,"沟通":267,"获取简历":36,"有效简历":10,"推进面试":4,"面试通过":4,"offer":4,"入职":4},"AI转化率":0.44,"AI有效简历率":19.23,"AI推进面试率":40.0,"positions":[{"岗位":"英语客服实习生","工具":"北森AI寻聘","AI":{"看过简历":459,"打招呼":178,"沟通":25,"获取简历":26,"有效简历":5,"推进面试":2,"面试通过":2,"offer":2,"入职":2},"人工":{"看过简历":329,"打招呼":146,"沟通":267,"获取简历":36,"有效简历":10,"推进面试":4,"面试通过":4,"offer":4,"入职":4},"AI_有效简历率":19.2,"AI_token":0,"AI_入职":2,"人工_入职":4}],"有人工岗位数":1,"AI入职":2,"人工入职":4},"销售类":{"岗位数":3,"AI":{"看过简历":1092,"打招呼":78,"沟通":73,"获取简历":10,"有效简历":5,"推进面试":2,"面试通过":1,"offer":0,"入职":0},"人工":{"看过简历":240,"打招呼":1280,"沟通":32,"获取简历":17,"有效简历":4,"推进面试":2,"面试通过":1,"offer":0,"入职":0},"AI转化率":0.0,"AI有效简历率":50.0,"AI推进面试率":40.0,"positions":[{"岗位":"货代销售（广州）","工具":"北森AI寻聘","AI":{"看过简历":659,"打招呼":51,"沟通":64,"获取简历":5,"有效简历":1,"推进面试":1,"面试通过":1,"offer":0,"入职":0},"人工":null,"AI_有效简历率":20.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"海外仓销售（深圳）","工具":"世纪云猎","AI":{"看过简历":161,"打招呼":16,"沟通":6,"获取简历":5,"有效简历":4,"推进面试":1,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":150,"打招呼":50,"沟通":6,"获取简历":3,"有效简历":2,"推进面试":2,"面试通过":1,"offer":0,"入职":0},"AI_有效简历率":80.0,"AI_token":0,"AI_入职":0,"人工_入职":0},{"岗位":"海外仓销售区域总","工具":"世纪云猎","AI":{"看过简历":272,"打招呼":11,"沟通":3,"获取简历":0,"有效简历":0,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"人工":{"看过简历":90,"打招呼":10,"沟通":5,"获取简历":2,"有效简历":2,"推进面试":0,"面试通过":0,"offer":0,"入职":0},"AI_有效简历率":0,"AI_token":0,"AI_入职":0,"人工_入职":0}],"有人工岗位数":2,"AI入职":0,"人工入职":0}},"tools_radar":{"beisen":{"岗位数":16,"入职":3,"token":0,"总看过简历":6563,"总获取简历":839,"总有效简历":73,"总推进面试":29,"总面试通过":6,"总offer":2,"dim_labels":["简历覆盖力","沟通转化率","有效简历率","面试推进率","面试通过率","Offer转化率","入职产出率"],"dim_units":["份/岗","%","%","%","%","%","人/岗"],"dim_values":[410.2,120.0,8.7,39.7,20.7,33.3,0.19]},"shiji":{"岗位数":10,"入职":0,"token":8140495,"总看过简历":2931,"总获取简历":96,"总有效简历":27,"总推进面试":7,"总面试通过":0,"总offer":0,"dim_labels":["简历覆盖力","沟通转化率","有效简历率","面试推进率","面试通过率","Offer转化率","入职产出率"],"dim_units":["份/岗","%","%","%","%","%","人/岗"],"dim_values":[293.1,22.5,28.1,25.9,0.0,0,0.0]}},"position_time_savings":{"positions":[{"招聘负责人":"张艳","岗位":"高级海外核算专员","职类":"职能类","工具":"北森AI寻聘","AI看过简历":282,"人工看过简历":112,"覆盖倍数":2.52,"AI等效人工分钟":1457.0,"人工等效分钟":416.0,"净节省等效分钟":1041.0,"AI有效简历率":28.6,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":282,"人工数量":112,"AI等效分钟":141.0,"人工等效分钟":56.0,"节省分钟":85.0},"打招呼":{"AI数量":60,"人工数量":52,"AI等效分钟":30.0,"人工等效分钟":26.0,"节省分钟":4.0},"沟通":{"AI数量":392,"人工数量":89,"AI等效分钟":1176.0,"人工等效分钟":267.0,"节省分钟":909.0},"获取简历":{"AI数量":35,"人工数量":21,"AI等效分钟":70.0,"人工等效分钟":42.0,"节省分钟":28.0},"推进面试":{"AI数量":6,"人工数量":3,"AI等效分钟":30.0,"人工等效分钟":15.0,"节省分钟":15.0},"面试通过":{"AI数量":1,"人工数量":1,"AI等效分钟":10.0,"人工等效分钟":10.0,"节省分钟":0.0}},"ai_token":0},{"招聘负责人":"黄亚青","岗位":"大数据开发","职类":"技术类","工具":"北森AI寻聘","AI看过简历":606,"人工看过简历":732,"覆盖倍数":0.83,"AI等效人工分钟":1937.5,"人工等效分钟":1130.5,"净节省等效分钟":807.0,"AI有效简历率":3.9,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":606,"人工数量":732,"AI等效分钟":303.0,"人工等效分钟":366.0,"节省分钟":-63.0},"打招呼":{"AI数量":345,"人工数量":361,"AI等效分钟":172.5,"人工等效分钟":180.5,"节省分钟":-8.0},"沟通":{"AI数量":392,"人工数量":117,"AI等效分钟":1176.0,"人工等效分钟":351.0,"节省分钟":825.0},"获取简历":{"AI数量":128,"人工数量":89,"AI等效分钟":256.0,"人工等效分钟":178.0,"节省分钟":78.0},"推进面试":{"AI数量":4,"人工数量":9,"AI等效分钟":20.0,"人工等效分钟":45.0,"节省分钟":-25.0},"面试通过":{"AI数量":1,"人工数量":1,"AI等效分钟":10.0,"人工等效分钟":10.0,"节省分钟":0.0}},"ai_token":0},{"招聘负责人":"张艳","岗位":"财务分析主管","职类":"职能类","工具":"北森AI寻聘","AI看过简历":390,"人工看过简历":129,"覆盖倍数":3.02,"AI等效人工分钟":915.0,"人工等效分钟":247.0,"净节省等效分钟":668.0,"AI有效简历率":8.5,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":390,"人工数量":129,"AI等效分钟":195.0,"人工等效分钟":64.5,"节省分钟":130.5},"打招呼":{"AI数量":80,"人工数量":31,"AI等效分钟":40.0,"人工等效分钟":15.5,"节省分钟":24.5},"沟通":{"AI数量":151,"人工数量":42,"AI等效分钟":453.0,"人工等效分钟":126.0,"节省分钟":327.0},"获取简历":{"AI数量":106,"人工数量":13,"AI等效分钟":212.0,"人工等效分钟":26.0,"节省分钟":186.0},"推进面试":{"AI数量":3,"人工数量":3,"AI等效分钟":15.0,"人工等效分钟":15.0,"节省分钟":0.0}},"ai_token":0},{"招聘负责人":"徐振弼","岗位":"大数据开发","职类":"技术类","工具":"北森AI寻聘","AI看过简历":397,"人工看过简历":716,"覆盖倍数":0.55,"AI等效人工分钟":1123.0,"人工等效分钟":470.0,"净节省等效分钟":653.0,"AI有效简历率":0.0,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":397,"人工数量":716,"AI等效分钟":198.5,"人工等效分钟":358.0,"节省分钟":-159.5},"打招呼":{"AI数量":211,"人工数量":16,"AI等效分钟":105.5,"人工等效分钟":8.0,"节省分钟":97.5},"沟通":{"AI数量":221,"人工数量":21,"AI等效分钟":663.0,"人工等效分钟":63.0,"节省分钟":600.0},"获取简历":{"AI数量":78,"人工数量":8,"AI等效分钟":156.0,"人工等效分钟":16.0,"节省分钟":140.0},"推进面试":{"AI数量":0,"人工数量":5,"AI等效分钟":0.0,"人工等效分钟":25.0,"节省分钟":-25.0}},"ai_token":0},{"招聘负责人":"黄亚青","岗位":"海运操作（东莞）","职类":"操作类","工具":"北森AI寻聘","AI看过简历":170,"人工看过简历":110,"覆盖倍数":1.55,"AI等效人工分钟":796.0,"人工等效分钟":202.5,"净节省等效分钟":593.5,"AI有效简历率":17.1,"AI入职":0,"人工入职":1,"分阶段明细":{"看过简历":{"AI数量":170,"人工数量":110,"AI等效分钟":85.0,"人工等效分钟":55.0,"节省分钟":30.0},"打招呼":{"AI数量":180,"人工数量":69,"AI等效分钟":90.0,"人工等效分钟":34.5,"节省分钟":55.5},"沟通":{"AI数量":182,"人工数量":14,"AI等效分钟":546.0,"人工等效分钟":42.0,"节省分钟":504.0},"获取简历":{"AI数量":35,"人工数量":3,"AI等效分钟":70.0,"人工等效分钟":6.0,"节省分钟":64.0},"推进面试":{"AI数量":1,"人工数量":2,"AI等效分钟":5.0,"人工等效分钟":10.0,"节省分钟":-5.0},"面试通过":{"AI数量":0,"人工数量":2,"AI等效分钟":0.0,"人工等效分钟":20.0,"节省分钟":-20.0},"offer":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":15.0,"节省分钟":-15.0},"入职":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":20.0,"节省分钟":-20.0}},"ai_token":0},{"招聘负责人":"张艳","岗位":"高级法务经理","职类":"职能类","工具":"北森AI寻聘","AI看过简历":350,"人工看过简历":93,"覆盖倍数":3.76,"AI等效人工分钟":413.0,"人工等效分钟":131.0,"净节省等效分钟":282.0,"AI有效简历率":6.7,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":350,"人工数量":93,"AI等效分钟":175.0,"人工等效分钟":46.5,"节省分钟":128.5},"打招呼":{"AI数量":20,"人工数量":5,"AI等效分钟":10.0,"人工等效分钟":2.5,"节省分钟":7.5},"沟通":{"AI数量":66,"人工数量":21,"AI等效分钟":198.0,"人工等效分钟":63.0,"节省分钟":135.0},"获取简历":{"AI数量":15,"人工数量":7,"AI等效分钟":30.0,"人工等效分钟":14.0,"节省分钟":16.0},"推进面试":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":5.0,"节省分钟":-5.0}},"ai_token":0},{"招聘负责人":"黄亚青","岗位":"AI算法开发工程师","职类":"技术类","工具":"北森AI寻聘","AI看过简历":185,"人工看过简历":210,"覆盖倍数":0.88,"AI等效人工分钟":637.5,"人工等效分钟":371.5,"净节省等效分钟":266.0,"AI有效简历率":13.3,"AI入职":1,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":185,"人工数量":210,"AI等效分钟":92.5,"人工等效分钟":105.0,"节省分钟":-12.5},"打招呼":{"AI数量":92,"人工数量":105,"AI等效分钟":46.0,"人工等效分钟":52.5,"节省分钟":-6.5},"沟通":{"AI数量":128,"人工数量":38,"AI等效分钟":384.0,"人工等效分钟":114.0,"节省分钟":270.0},"获取简历":{"AI数量":45,"人工数量":40,"AI等效分钟":90.0,"人工等效分钟":80.0,"节省分钟":10.0},"推进面试":{"AI数量":1,"人工数量":4,"AI等效分钟":5.0,"人工等效分钟":20.0,"节省分钟":-15.0},"入职":{"AI数量":1,"人工数量":0,"AI等效分钟":20.0,"人工等效分钟":0.0,"节省分钟":20.0}},"ai_token":0},{"招聘负责人":"张艳","岗位":"海外财务主管","职类":"职能类","工具":"北森AI寻聘","AI看过简历":262,"人工看过简历":87,"覆盖倍数":3.01,"AI等效人工分钟":465.0,"人工等效分钟":201.5,"净节省等效分钟":263.5,"AI有效简历率":12.5,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":262,"人工数量":87,"AI等效分钟":131.0,"人工等效分钟":43.5,"节省分钟":87.5},"打招呼":{"AI数量":60,"人工数量":22,"AI等效分钟":30.0,"人工等效分钟":11.0,"节省分钟":19.0},"沟通":{"AI数量":89,"人工数量":37,"AI等效分钟":267.0,"人工等效分钟":111.0,"节省分钟":156.0},"获取简历":{"AI数量":16,"人工数量":8,"AI等效分钟":32.0,"人工等效分钟":16.0,"节省分钟":16.0},"推进面试":{"AI数量":1,"人工数量":2,"AI等效分钟":5.0,"人工等效分钟":10.0,"节省分钟":-5.0},"面试通过":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":10.0,"节省分钟":-10.0}},"ai_token":0},{"招聘负责人":"张艳","岗位":"海外资金主管","职类":"职能类","工具":"北森AI寻聘","AI看过简历":189,"人工看过简历":66,"覆盖倍数":2.86,"AI等效人工分钟":417.5,"人工等效分钟":165.5,"净节省等效分钟":252.0,"AI有效简历率":7.1,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":189,"人工数量":66,"AI等效分钟":94.5,"人工等效分钟":33.0,"节省分钟":61.5},"打招呼":{"AI数量":50,"人工数量":23,"AI等效分钟":25.0,"人工等效分钟":11.5,"节省分钟":13.5},"沟通":{"AI数量":79,"人工数量":31,"AI等效分钟":237.0,"人工等效分钟":93.0,"节省分钟":144.0},"获取简历":{"AI数量":28,"人工数量":9,"AI等效分钟":56.0,"人工等效分钟":18.0,"节省分钟":38.0},"推进面试":{"AI数量":1,"人工数量":2,"AI等效分钟":5.0,"人工等效分钟":10.0,"节省分钟":-5.0}},"ai_token":0},{"招聘负责人":"韦雪芳","岗位":"海外仓销售区域总","职类":"销售类","工具":"世纪云猎","AI看过简历":272,"人工看过简历":90,"覆盖倍数":3.02,"AI等效人工分钟":150.5,"人工等效分钟":69.0,"净节省等效分钟":81.5,"AI有效简历率":0,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":272,"人工数量":90,"AI等效分钟":136.0,"人工等效分钟":45.0,"节省分钟":91.0},"打招呼":{"AI数量":11,"人工数量":10,"AI等效分钟":5.5,"人工等效分钟":5.0,"节省分钟":0.5},"沟通":{"AI数量":3,"人工数量":5,"AI等效分钟":9.0,"人工等效分钟":15.0,"节省分钟":-6.0},"获取简历":{"AI数量":0,"人工数量":2,"AI等效分钟":0.0,"人工等效分钟":4.0,"节省分钟":-4.0}},"ai_token":0},{"招聘负责人":"韦雪芳","岗位":"海外仓销售（深圳）","职类":"销售类","工具":"世纪云猎","AI看过简历":161,"人工看过简历":150,"覆盖倍数":1.07,"AI等效人工分钟":121.5,"人工等效分钟":144.0,"净节省等效分钟":-22.5,"AI有效简历率":80.0,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":161,"人工数量":150,"AI等效分钟":80.5,"人工等效分钟":75.0,"节省分钟":5.5},"打招呼":{"AI数量":16,"人工数量":50,"AI等效分钟":8.0,"人工等效分钟":25.0,"节省分钟":-17.0},"沟通":{"AI数量":6,"人工数量":6,"AI等效分钟":18.0,"人工等效分钟":18.0,"节省分钟":0.0},"获取简历":{"AI数量":5,"人工数量":3,"AI等效分钟":10.0,"人工等效分钟":6.0,"节省分钟":4.0},"推进面试":{"AI数量":1,"人工数量":2,"AI等效分钟":5.0,"人工等效分钟":10.0,"节省分钟":-5.0},"面试通过":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":10.0,"节省分钟":-10.0}},"ai_token":0},{"招聘负责人":"徐振弼","岗位":"产品经理(路径规划)","职类":"产品类","工具":"北森AI寻聘","AI看过简历":269,"人工看过简历":189,"覆盖倍数":1.42,"AI等效人工分钟":295.5,"人工等效分钟":319.0,"净节省等效分钟":-23.5,"AI有效简历率":0.0,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":269,"人工数量":189,"AI等效分钟":134.5,"人工等效分钟":94.5,"节省分钟":40.0},"打招呼":{"AI数量":42,"人工数量":59,"AI等效分钟":21.0,"人工等效分钟":29.5,"节省分钟":-8.5},"沟通":{"AI数量":28,"人工数量":57,"AI等效分钟":84.0,"人工等效分钟":171.0,"节省分钟":-87.0},"获取简历":{"AI数量":28,"人工数量":7,"AI等效分钟":56.0,"人工等效分钟":14.0,"节省分钟":42.0},"推进面试":{"AI数量":0,"人工数量":2,"AI等效分钟":0.0,"人工等效分钟":10.0,"节省分钟":-10.0}},"ai_token":0},{"招聘负责人":"徐振弼","岗位":"数开主管","职类":"技术类","工具":"北森AI寻聘","AI看过简历":185,"人工看过简历":330,"覆盖倍数":0.56,"AI等效人工分钟":203.5,"人工等效分钟":320.5,"净节省等效分钟":-117.0,"AI有效简历率":27.8,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":185,"人工数量":330,"AI等效分钟":92.5,"人工等效分钟":165.0,"节省分钟":-72.5},"打招呼":{"AI数量":22,"人工数量":33,"AI等效分钟":11.0,"人工等效分钟":16.5,"节省分钟":-5.5},"沟通":{"AI数量":18,"人工数量":36,"AI等效分钟":54.0,"人工等效分钟":108.0,"节省分钟":-54.0},"获取简历":{"AI数量":18,"人工数量":3,"AI等效分钟":36.0,"人工等效分钟":6.0,"节省分钟":30.0},"推进面试":{"AI数量":2,"人工数量":3,"AI等效分钟":10.0,"人工等效分钟":15.0,"节省分钟":-5.0},"面试通过":{"AI数量":0,"人工数量":1,"AI等效分钟":0.0,"人工等效分钟":10.0,"节省分钟":-10.0}},"ai_token":0},{"招聘负责人":"李嘉成","岗位":"人力管培","职类":"职能类","工具":"北森AI寻聘","AI看过简历":261,"人工看过简历":150,"覆盖倍数":1.74,"AI等效人工分钟":178.5,"人工等效分钟":416.0,"净节省等效分钟":-237.5,"AI有效简历率":100.0,"AI入职":0,"人工入职":0,"分阶段明细":{"看过简历":{"AI数量":261,"人工数量":150,"AI等效分钟":130.5,"人工等效分钟":75.0,"节省分钟":55.5},"打招呼":{"AI数量":0,"人工数量":10,"AI等效分钟":0.0,"人工等效分钟":5.0,"节省分钟":-5.0},"沟通":{"AI数量":6,"人工数量":108,"AI等效分钟":18.0,"人工等效分钟":324.0,"节省分钟":-306.0},"获取简历":{"AI数量":5,"人工数量":6,"AI等效分钟":10.0,"人工等效分钟":12.0,"节省分钟":-2.0},"推进面试":{"AI数量":2,"人工数量":0,"AI等效分钟":10.0,"人工等效分钟":0.0,"节省分钟":10.0},"面试通过":{"AI数量":1,"人工数量":0,"AI等效分钟":10.0,"人工等效分钟":0.0,"节省分钟":10.0}},"ai_token":0},{"招聘负责人":"李嘉成","岗位":"英语客服实习生","职类":"营销类","工具":"北森AI寻聘","AI看过简历":459,"人工看过简历":329,"覆盖倍数":1.4,"AI等效人工分钟":545.5,"人工等效分钟":1310.5,"净节省等效分钟":-765.0,"AI有效简历率":19.2,"AI入职":2,"人工入职":4,"分阶段明细":{"看过简历":{"AI数量":459,"人工数量":329,"AI等效分钟":229.5,"人工等效分钟":164.5,"节省分钟":65.0},"打招呼":{"AI数量":178,"人工数量":146,"AI等效分钟":89.0,"人工等效分钟":73.0,"节省分钟":16.0},"沟通":{"AI数量":25,"人工数量":267,"AI等效分钟":75.0,"人工等效分钟":801.0,"节省分钟":-726.0},"获取简历":{"AI数量":26,"人工数量":36,"AI等效分钟":52.0,"人工等效分钟":72.0,"节省分钟":-20.0},"推进面试":{"AI数量":2,"人工数量":4,"AI等效分钟":10.0,"人工等效分钟":20.0,"节省分钟":-10.0},"面试通过":{"AI数量":2,"人工数量":4,"AI等效分钟":20.0,"人工等效分钟":40.0,"节省分钟":-20.0},"offer":{"AI数量":2,"人工数量":4,"AI等效分钟":30.0,"人工等效分钟":60.0,"节省分钟":-30.0},"入职":{"AI数量":2,"人工数量":4,"AI等效分钟":40.0,"人工等效分钟":80.0,"节省分钟":-40.0}},"ai_token":0}],"total_ai_minutes":9656.5,"total_man_minutes":5914.5,"total_net_saved_minutes":3742.0,"total_ai_hours":160.9,"total_man_hours":98.6,"total_net_hours":62.4,"count":15,"time_est":{"看过简历":0.5,"打招呼":0.5,"沟通":3.0,"获取简历":2.0,"有效简历":0,"推进面试":5.0,"面试通过":10.0,"offer":15.0,"入职":20.0}}};
+
+function fmt(n) { if (n >= 10000) return (n/10000).toFixed(1)+'万'; if (n >= 1000) return (n/1000).toFixed(1)+'K'; return n.toLocaleString(); }
+function fmtPct(n) { return n.toFixed(1)+'%'; }
+function fmtInt(n) { return Math.round(n); }
+
+const MACARON = {
+  pink: '#F497B0', pinkLight: '#FDE8ED',
+  blue: '#7EC8E3', blueLight: '#E3F4F9',
+  peach: '#FF9A76', peachLight: '#FFF0E9',
+  mint: '#7DDFC3', mintLight: '#E4F9F3',
+  lavender: '#C5B4E3', yellow: '#FFE5A0'
+};
+
+Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(74,53,72,0.9)';
+
+function switchTab(name) {
+  document.querySelectorAll('.chart-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'category' && !window._catInit) { initCategoryTab(); window._catInit = true; }
+  if (name === 'tools' && !window._toolsInit) { initTools(); window._toolsInit = true; }
+  if (name === 'position' && !window._posInit) { initPositionTime(); window._posInit = true; }
+}
+
+// ================ TAB 1: OVERVIEW ================
+(function initOverview() {
+  const D = DATA.summary;
+  const cats = DATA.cat_stats;
+  document.getElementById('kpi-overview').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">AI寻聘 · 阅读简历总量</div><div class="kpi-value">${fmt(D.ai_total['看过简历'])}</div><div class="kpi-sub">覆盖${D.total_rows}个岗位</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">人工寻聘 · 阅读简历总量</div><div class="kpi-value">${fmt(D.man_total['看过简历'])}</div><div class="kpi-sub">配对${D.paired_rows}个岗位</div></div>
+    <div class="kpi-card peach"><div class="kpi-label">AI寻聘 · 获取简历总量</div><div class="kpi-value">${fmt(D.ai_total['获取简历'])}</div><div class="kpi-sub">含打招呼→沟通→获取</div></div>
+    <div class="kpi-card mint"><div class="kpi-label">AI寻聘 · 最终入职</div><div class="kpi-value">${D.ai_hire}</div><div class="kpi-sub">人工入职：${D.man_hire}人</div></div>
+    <div class="kpi-card lavender"><div class="kpi-label">AI简历处理倍数</div><div class="kpi-value">${D.ai_extra_ratio}x</div><div class="kpi-sub">AI是人工的${D.ai_extra_ratio}倍</div></div>
+  `;
+  document.getElementById('insight-ratio').textContent = D.ai_extra_ratio+'x';
+
+  const stages = DATA.stages;
+  const aiVals = stages.map(s => D.paired_ai[s]);
+  const manVals = stages.map(s => D.paired_man[s]);
+  new Chart(document.getElementById('overall-funnel'), {
+    type: 'bar', data: { labels: stages, datasets: [
+      { label: 'AI寻聘', data: aiVals, backgroundColor: MACARON.pink+'CC', borderColor: MACARON.pink, borderWidth: 2, borderRadius: 6 },
+      { label: '人工寻聘', data: manVals, backgroundColor: MACARON.blue+'CC', borderColor: MACARON.blue, borderWidth: 2, borderRadius: 6 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ position:'top',labels:{usePointStyle:true,padding:20} } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>fmt(v) } }, x:{ grid:{ display:false } } } }
+  });
+
+  const rateLabels = [], aiRates = [], manRates = [];
+  for (let i=1;i<stages.length;i++) {
+    rateLabels.push(stages[i-1]+'→'+stages[i]);
+    aiRates.push(aiVals[i-1]>0 ? aiVals[i]/aiVals[i-1]*100 : 0);
+    manRates.push(manVals[i-1]>0 ? manVals[i]/manVals[i-1]*100 : 0);
+  }
+  new Chart(document.getElementById('overall-conv-rate'), {
+    type: 'bar', data: { labels: rateLabels, datasets: [
+      { label:'AI寻聘', data:aiRates, backgroundColor:MACARON.pink+'CC', borderColor:MACARON.pink, borderWidth:2, borderRadius:6 },
+      { label:'人工寻聘', data:manRates, backgroundColor:MACARON.blue+'CC', borderColor:MACARON.blue, borderWidth:2, borderRadius:6 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ position:'top',labels:{usePointStyle:true,padding:20} }, tooltip:{ callbacks:{ label:ctx=>ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+'%' } } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>v.toFixed(1)+'%' } }, x:{ grid:{ display:false } } } }
+  });
+
+  const catNames = Object.keys(cats);
+  new Chart(document.getElementById('cat-cover-compare'), {
+    type: 'bar', data: { labels: catNames, datasets: [
+      { label:'AI寻聘', data:catNames.map(c=>cats[c].AI['看过简历']), backgroundColor:MACARON.pink+'CC', borderColor:MACARON.pink, borderWidth:2, borderRadius:6 },
+      { label:'人工寻聘', data:catNames.map(c=>cats[c].人工['看过简历']), backgroundColor:MACARON.blue+'CC', borderColor:MACARON.blue, borderWidth:2, borderRadius:6 }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ position:'top',labels:{usePointStyle:true,padding:20} } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>fmt(v) } }, x:{ grid:{ display:false } } } }
+  });
+
+  new Chart(document.getElementById('cat-efficiency'), {
+    type: 'bar', data: { labels: catNames, datasets: [
+      { label:'AI有效简历率(%)', data:catNames.map(c=>cats[c].AI有效简历率), backgroundColor:MACARON.lavender+'99', borderColor:MACARON.lavender, borderWidth:2, borderRadius:6, yAxisID:'y' },
+      { label:'AI入职(人)', data:catNames.map(c=>cats[c].AI入职), backgroundColor:MACARON.peach+'CC', borderColor:MACARON.peach, borderWidth:2, borderRadius:6, yAxisID:'y1' }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, interaction:{ mode:'index',intersect:false }, plugins: { legend:{ position:'top',labels:{usePointStyle:true,padding:20} } }, scales: { y:{ position:'left',beginAtZero:true,ticks:{ callback:v=>v+'%' },title:{ display:true,text:'有效简历率' } }, y1:{ position:'right',beginAtZero:true,grid:{ drawOnChartArea:false },ticks:{ stepSize:1 },title:{ display:true,text:'入职人数' } }, x:{ grid:{ display:false } } } }
+  });
+
+  let tbody = '';
+  catNames.forEach(cat => {
+    const cs = cats[cat];
+    const ratio = cs.人工['看过简历']>0 ? (cs.AI['看过简历']/cs.人工['看过简历']).toFixed(1)+'x' : '-';
+    tbody += `<tr><td><strong>${cat}</strong></td><td>${cs.岗位数}</td><td>${fmt(cs.AI['看过简历'])}</td><td>${cs.人工['看过简历']>0?fmt(cs.人工['看过简历']):'-'}</td><td class="highlight">${ratio}</td><td>${cs.AI有效简历率}%</td><td>${cs.AI入职}</td><td>${cs.人工入职>0?cs.人工入职:'-'}</td></tr>`;
+  });
+  document.getElementById('tb-cat-summary').innerHTML = tbody;
+})();
+
+// ================ TAB 2: CATEGORY ANALYSIS ================
+function initCategoryTab() {
+  const cats = Object.keys(DATA.cat_stats);
+  const tabsDiv = document.getElementById('cat-tabs');
+  const contentDiv = document.getElementById('cat-content');
+  const stages = DATA.stages;
+  cats.forEach((cat,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn'+(i===0?' active':'');
+    btn.textContent = cat;
+    btn.onclick = function() { renderCategory(cat); };
+    tabsDiv.appendChild(btn);
+  });
+
+  function renderCategory(cat) {
+    document.querySelectorAll('#cat-tabs .cat-btn').forEach(b=>b.classList.remove('active'));
+    event.target.classList.add('active');
+    const cs = DATA.cat_stats[cat];
+    const ratio = cs.人工['看过简历']>0 ? (cs.AI['看过简历']/cs.人工['看过简历']).toFixed(1)+'x' : '-';
+    let html = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">${cat} · 岗位数</div><div class="kpi-value">${cs.岗位数}</div><div class="kpi-sub">有人工对比：${cs.有人工岗位数}岗</div></div>
+      <div class="kpi-card blue"><div class="kpi-label">AI看过简历</div><div class="kpi-value">${fmt(cs.AI['看过简历'])}</div><div class="kpi-sub">人工：${cs.人工['看过简历']>0?fmt(cs.人工['看过简历']):'-'}</div></div>
+      <div class="kpi-card peach"><div class="kpi-label">AI覆盖倍数</div><div class="kpi-value">${ratio}</div><div class="kpi-sub">AI是人工的倍数</div></div>
+      <div class="kpi-card mint"><div class="kpi-label">AI有效简历率</div><div class="kpi-value">${cs.AI有效简历率}%</div><div class="kpi-sub">AI入职：${cs.AI入职}人</div></div>
+      <div class="kpi-card lavender"><div class="kpi-label">AI推进面试率</div><div class="kpi-value">${cs.AI推进面试率}%</div><div class="kpi-sub">有效简历→面试</div></div>
+    </div>
+    <div class="chart-row">
+      <div class="chart-box"><h3>📊 ${cat} — AI vs 人工简历覆盖对比（各岗位）</h3><canvas id="cat-bar-chart"></canvas></div>
+      <div class="chart-box"><h3>🎯 ${cat} — 各岗位AI有效简历率</h3><canvas id="cat-valid-chart"></canvas></div>
+    </div>`;
+    contentDiv.innerHTML = html;
+
+    const posNames = cs.positions.map(p => p.岗位.length>10?p.岗位.substring(0,10)+'…':p.岗位);
+    setTimeout(() => {
+      new Chart(document.getElementById('cat-bar-chart'), {
+        type: 'bar', data: { labels: posNames, datasets: [
+          { label:'AI寻聘', data:cs.positions.map(p=>p.AI['看过简历']), backgroundColor:MACARON.pink+'CC', borderColor:MACARON.pink, borderWidth:2, borderRadius:6 },
+          { label:'人工寻聘', data:cs.positions.map(p=>p.人工?p.人工['看过简历']:0), backgroundColor:MACARON.blue+'CC', borderColor:MACARON.blue, borderWidth:2, borderRadius:6 }
+        ]},
+        options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ position:'top',labels:{usePointStyle:true,padding:20} } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>fmt(v) } }, x:{ grid:{ display:false },ticks:{ font:{ size:10 } } } } }
+      });
+      const colors = [MACARON.pink,MACARON.peach,MACARON.lavender,MACARON.blue,MACARON.mint,MACARON.yellow];
+      new Chart(document.getElementById('cat-valid-chart'), {
+        type: 'bar', data: { labels: posNames, datasets: [{ label:'AI有效简历率(%)', data: cs.positions.map(p=>p.AI_有效简历率), backgroundColor: cs.positions.map((_,i)=>colors[i%colors.length]+'AA'), borderColor: cs.positions.map((_,i)=>colors[i%colors.length]), borderWidth:2, borderRadius:6 }] },
+        options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ display:false }, tooltip:{ callbacks:{ label:ctx=>ctx.parsed.y.toFixed(1)+'%' } } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>v+'%' } }, x:{ grid:{ display:false },ticks:{ font:{ size:10 } } } } }
+      });
+    }, 50);
+
+    const compPositions = cs.positions.filter(p => p.人工 && p.人工['看过简历'] > 0);
+    if (compPositions.length > 0) {
+      let detailHtml = '<h3 style="margin:24px 0 16px;">🔍 有AI vs 人工对比数据的岗位详情</h3><div class="chart-row">';
+      compPositions.forEach(p => { const pid = 'pos-'+p.岗位.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g,'').substring(0,20); detailHtml += `<div class="chart-box"><h3>📌 ${p.岗位} <span class="badge badge-ai">AI</span><span class="badge badge-man">人工</span></h3><canvas id="${pid}"></canvas></div>`; });
+      detailHtml += '</div>'; contentDiv.innerHTML += detailHtml;
+      setTimeout(() => {
+        compPositions.forEach(p => {
+          const pid = 'pos-'+p.岗位.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g,'').substring(0,20);
+          new Chart(document.getElementById(pid), {
+            type: 'bar', data: { labels: stages, datasets: [
+              { label:'AI寻聘', data:stages.map(s=>p.AI[s]), backgroundColor:MACARON.pink+'CC', borderColor:MACARON.pink, borderWidth:2, borderRadius:4 },
+              { label:'人工寻聘', data:stages.map(s=>p.人工[s]), backgroundColor:MACARON.blue+'CC', borderColor:MACARON.blue, borderWidth:2, borderRadius:4 }
+            ]},
+            options: { responsive:true, maintainAspectRatio:false, plugins: { legend:{ position:'top',labels:{usePointStyle:true,boxWidth:10} } }, scales: { y:{ beginAtZero:true,ticks:{ callback:v=>fmt(v) } }, x:{ grid:{ display:false },ticks:{ font:{ size:10 } } } } }
+          });
+        });
+      }, 100);
+    }
+
+    let tblHtml = '<div class="table-box"><h3>📋 '+cat+' — 全部岗位明细</h3><table class="data-table"><thead><tr><th>岗位</th><th>工具</th><th>AI看过简历</th><th>人工看过简历</th><th>AI获取简历</th><th>AI有效简历</th><th>有效简历率</th><th>AI入职</th><th>人工入职</th></tr></thead><tbody>';
+    cs.positions.forEach(p => { const toolBadge = p.工具==='北森AI寻聘' ? '<span class="badge badge-beisen">北森AI</span>' : '<span class="badge badge-shiji">世纪云猎</span>'; tblHtml += `<tr><td>${p.岗位}</td><td>${toolBadge}</td><td>${fmt(p.AI['看过简历'])}</td><td>${p.人工?fmt(p.人工['看过简历']):'-'}</td><td>${fmt(p.AI['获取简历'])}</td><td>${fmt(p.AI['有效简历'])}</td><td>${p.AI_有效简历率}%</td><td>${p.AI_入职}</td><td>${p.人工_入职>0?p.人工_入职:'-'}</td></tr>`; });
+    tblHtml += '</tbody></table></div>'; contentDiv.innerHTML += tblHtml;
+  }
+  renderCategory(cats[0]);
+}
+
+// ================ TAB 3: TOOLS RADAR ================
+function initTools() {
+  const TR = DATA.tools_radar;
+  const BS = TR.beisen;
+  const SJ = TR.shiji;
+  const labels = BS.dim_labels;
+  const units = BS.dim_units;
+
+  // KPI cards
+  document.getElementById('tk-beisen-pos').textContent = BS['岗位数'];
+  document.getElementById('tk-shiji-pos').textContent = SJ['岗位数'];
+  document.getElementById('tk-beisen-hire-sub').textContent = BS['入职'];
+  document.getElementById('tk-shiji-hire-sub').textContent = SJ['入职'];
+  document.getElementById('tk-beisen-avg').textContent = Math.round(BS['总看过简历']/BS['岗位数']);
+  document.getElementById('tk-shiji-avg').textContent = Math.round(SJ['总看过简历']/SJ['岗位数']);
+  document.getElementById('tk-beisen-valid').textContent = BS.dim_values[2].toFixed(1)+'%';
+  document.getElementById('tk-shiji-valid').textContent = SJ.dim_values[2].toFixed(1)+'%';
+
+  // Radar chart for Beisen
+  new Chart(document.getElementById('radar-beisen'), {
+    type: 'radar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: '北森AI寻聘',
+        data: BS.dim_values,
+        backgroundColor: MACARON.peach + '33',
+        borderColor: MACARON.peach,
+        borderWidth: 2.5,
+        pointBackgroundColor: MACARON.peach,
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 7
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              const i = ctx.dataIndex;
+              const v = ctx.parsed.r;
+              const u = units[i];
+              if (u === '份/岗') return '每岗 ' + v.toFixed(1) + ' 份';
+              if (u === '人/岗') return v.toFixed(2) + ' 人/岗';
+              return v.toFixed(1) + u;
+            }
+          }
+        }
+      },
+      scales: {
+        r: {
+          beginAtZero: true,
+          ticks: { backdropColor: 'transparent', font: { size: 9 }, callback: function(v) { return v; } },
+          pointLabels: { font: { size: 12 } }
+        }
+      }
+    }
+  });
+
+  // Radar chart for Shiji
+  new Chart(document.getElementById('radar-shiji'), {
+    type: 'radar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: '世纪云猎',
+        data: SJ.dim_values,
+        backgroundColor: MACARON.mint + '33',
+        borderColor: MACARON.mint,
+        borderWidth: 2.5,
+        pointBackgroundColor: MACARON.mint,
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 7
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              const i = ctx.dataIndex;
+              const v = ctx.parsed.r;
+              const u = units[i];
+              if (u === '份/岗') return '每岗 ' + v.toFixed(1) + ' 份';
+              if (u === '人/岗') return v.toFixed(2) + ' 人/岗';
+              return v.toFixed(1) + u;
+            }
+          }
+        }
+      },
+      scales: {
+        r: {
+          beginAtZero: true,
+          ticks: { backdropColor: 'transparent', font: { size: 9 }, callback: function(v) { return v; } },
+          pointLabels: { font: { size: 12 } }
+        }
+      }
+    }
+  });
+
+  // Comparison table
+  let tbody = '';
+  labels.forEach((dim, i) => {
+    const bv = BS.dim_values[i];
+    const sv = SJ.dim_values[i];
+    const unit = units[i];
+    const diff = bv - sv;
+    const isWinB = diff > 0;
+    const isWinS = diff < 0;
+
+    let bDisplay, sDisplay;
+    if (unit === '份/岗') { bDisplay = bv.toFixed(1); sDisplay = sv.toFixed(1); }
+    else if (unit === '人/岗') { bDisplay = bv.toFixed(2); sDisplay = sv.toFixed(2); }
+    else { bDisplay = bv.toFixed(1) + '%'; sDisplay = sv.toFixed(1) + '%'; }
+
+    const diffDisplay = unit === '人/岗' ? diff.toFixed(2) : (unit === '份/岗' ? diff.toFixed(1) : diff.toFixed(1) + '%');
+    const leader = isWinB ? '<span style="color:var(--peach-dark);font-weight:700;">🔶 北森AI</span>' : isWinS ? '<span style="color:var(--mint-dark);font-weight:700;">🔷 世纪云猎</span>' : '<span style="color:var(--text-secondary);">持平</span>';
+
+    tbody += `<tr>
+      <td><strong>${dim}</strong></td>
+      <td>${unit}</td>
+      <td style="color:${isWinB?'var(--peach-dark)':'var(--text-secondary)'}; font-weight:${isWinB?'700':'400'}">${bDisplay} ${isWinB?'🏆':''}</td>
+      <td style="color:${isWinS?'var(--mint-dark)':'var(--text-secondary)'}; font-weight:${isWinS?'700':'400'}">${sDisplay} ${isWinS?'🏆':''}</td>
+      <td class="${diff>0?'pos':'neg'}">${diff>0?'+':''}${diffDisplay}</td>
+      <td>${leader}</td>
+    </tr>`;
+  });
+  document.getElementById('tb-radar-compare').innerHTML = tbody;
+}
+
+// ================ TAB 4: POSITION TIME SAVINGS ================
+function initPositionTime() {
+  const PTS = DATA.position_time_savings;
+  const positions = PTS.positions;
+
+  // KPI cards
+  document.getElementById('kpi-position').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">可比岗位数</div><div class="kpi-value">${PTS.count}</div><div class="kpi-sub">有AI+人工对比</div></div>
+    <div class="kpi-card peach"><div class="kpi-label">AI等效总人工时长</div><div class="kpi-value">${PTS.total_ai_hours.toFixed(1)}h</div><div class="kpi-sub">${fmtInt(PTS.total_ai_minutes)} 分钟</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">人工实际总时长</div><div class="kpi-value">${PTS.total_man_hours.toFixed(1)}h</div><div class="kpi-sub">${fmtInt(PTS.total_man_minutes)} 分钟</div></div>
+    <div class="kpi-card mint"><div class="kpi-label">净节省时长</div><div class="kpi-value">${PTS.total_net_hours.toFixed(1)}h</div><div class="kpi-sub">${fmtInt(PTS.total_net_saved_minutes)} 分钟</div></div>
+  `;
+
+  // Sort positions by net saved descending
+  const sorted = [...positions].sort((a, b) => b['净节省等效分钟'] - a['净节省等效分钟']);
+
+  // Helper: truncate position name
+  function truncName(name, max) { return name.length > max ? name.substring(0, max) + '…' : name; }
+
+  // Chart 1: Net saved bar chart
+  const saveLabels = sorted.map(p => truncName(p['岗位'], 12));
+  const saveData = sorted.map(p => p['净节省等效分钟']);
+  const saveBgColors = saveData.map(v => v >= 0 ? MACARON.mint + 'CC' : MACARON.pink + 'CC');
+  const saveBorderColors = saveData.map(v => v >= 0 ? MACARON.mint : MACARON.pink);
+
+  new Chart(document.getElementById('pos-save-bar'), {
+    type: 'bar',
+    data: {
+      labels: saveLabels,
+      datasets: [{
+        label: '净节省等效分钟',
+        data: saveData,
+        backgroundColor: saveBgColors,
+        borderColor: saveBorderColors,
+        borderWidth: 2,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: function(items) {
+              const idx = items[0].dataIndex;
+              return sorted[idx]['岗位'];
+            },
+            label: function(ctx) {
+              const v = ctx.parsed.x;
+              const h = (v / 60).toFixed(1);
+              return v >= 0 ? `节省 ${fmtInt(v)} 分钟 (≈${h}h)` : `多花 ${fmtInt(Math.abs(v))} 分钟 (≈${h}h)`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { callback: v => v + ' min' }
+        },
+        y: {
+          grid: { display: false },
+          ticks: { font: { size: 11 } }
+        }
+      }
+    }
+  });
+
+  // Chart 2: AI equivalent vs Manual actual time comparison
+  const compLabels = sorted.map(p => truncName(p['岗位'], 12));
+  const aiMinutes = sorted.map(p => p['AI等效人工分钟']);
+  const manMinutes = sorted.map(p => p['人工等效分钟']);
+
+  new Chart(document.getElementById('pos-time-compare'), {
+    type: 'bar',
+    data: {
+      labels: compLabels,
+      datasets: [
+        { label: 'AI等效人工时长', data: aiMinutes, backgroundColor: MACARON.peach + 'CC', borderColor: MACARON.peach, borderWidth: 2, borderRadius: 4 },
+        { label: '人工实际时长', data: manMinutes, backgroundColor: MACARON.blue + 'CC', borderColor: MACARON.blue, borderWidth: 2, borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { usePointStyle: true, padding: 20 } },
+        tooltip: {
+          callbacks: {
+            title: function(items) {
+              const idx = items[0].dataIndex;
+              return sorted[idx]['岗位'];
+            },
+            label: function(ctx) {
+              const v = ctx.parsed.y;
+              const h = (v / 60).toFixed(1);
+              return ctx.dataset.label + ': ' + fmtInt(v) + ' 分钟 (≈' + h + 'h)';
+            }
+          }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: v => fmt(v) + ' min' } },
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+
+  // Position detail cards
+  let cardsHtml = '<h3 style="margin:24px 0 16px;">📋 各岗位省时明细（可展开查看分阶段）</h3>';
+  sorted.forEach((pos, idx) => {
+    const net = pos['净节省等效分钟'];
+    const isSave = net >= 0;
+    const cardClass = isSave ? 'save' : 'lose';
+    const toolBadge = pos['工具'] === '北森AI寻聘' ? '<span class="badge badge-beisen">北森AI</span>' : '<span class="badge badge-shiji">世纪云猎</span>';
+    const saveBadge = isSave ? '<span class="badge badge-save">节省 ' + fmtInt(net) + ' min</span>' : '<span class="badge badge-lose">多花 ' + fmtInt(Math.abs(net)) + ' min</span>';
+
+    // Stage breakdown table
+    const stages = Object.keys(pos['分阶段明细']);
+    let stageHtml = '<table class="stage-table"><thead><tr><th>阶段</th><th>AI数量</th><th>人工数量</th><th>AI等效(min)</th><th>人工等效(min)</th><th>节省(min)</th></tr></thead><tbody>';
+    stages.forEach(s => {
+      const d = pos['分阶段明细'][s];
+      const sColor = d['节省分钟'] >= 0 ? 'var(--mint-dark)' : 'var(--pink-dark)';
+      stageHtml += `<tr>
+        <td>${s}</td>
+        <td>${d['AI数量']}</td>
+        <td>${d['人工数量']}</td>
+        <td>${d['AI等效分钟'].toFixed(1)}</td>
+        <td>${d['人工等效分钟'].toFixed(1)}</td>
+        <td style="color:${sColor};font-weight:700">${d['节省分钟'] >= 0 ? '+' : ''}${d['节省分钟'].toFixed(1)}</td>
+      </tr>`;
+    });
+    stageHtml += '</tbody></table>';
+
+    const cardId = 'pos-detail-' + idx;
+
+    cardsHtml += `<div class="pos-card ${cardClass}">
+      <h3>📌 ${pos['岗位']} ${toolBadge} ${saveBadge}</h3>
+      <div class="pos-stats">
+        <div class="pos-stat"><div class="val neutral" style="color:var(--text-secondary)">${pos['招聘负责人']}</div><div class="lbl">招聘负责人</div></div>
+        <div class="pos-stat"><div class="val" style="color:var(--peach-dark)">${fmtInt(pos['AI等效人工分钟'])}</div><div class="lbl">AI等效(min)</div></div>
+        <div class="pos-stat"><div class="val" style="color:var(--blue-dark)">${fmtInt(pos['人工等效分钟'])}</div><div class="lbl">人工等效(min)</div></div>
+        <div class="pos-stat"><div class="val ${isSave?'':'neg'}">${isSave?'+':''}${fmtInt(net)}</div><div class="lbl">净节省(min)</div></div>
+        <div class="pos-stat"><div class="val neutral" style="color:var(--text-secondary)">${pos['覆盖倍数'].toFixed(2)}x</div><div class="lbl">覆盖倍数</div></div>
+        <div class="pos-stat"><div class="val neutral" style="color:var(--text-secondary)">${pos['AI有效简历率']}%</div><div class="lbl">有效简历率</div></div>
+      </div>
+      <button class="expand-btn" onclick="document.getElementById('${cardId}').classList.toggle('show'); this.textContent = this.textContent === '▸ 展开分阶段明细' ? '▾ 收起分阶段明细' : '▸ 展开分阶段明细'">▸ 展开分阶段明细</button>
+      <div id="${cardId}" class="stage-detail">${stageHtml}</div>
+    </div>`;
+  });
+  document.getElementById('pos-detail-cards').innerHTML = cardsHtml;
+}
+</script>
+</body>
+</html>
